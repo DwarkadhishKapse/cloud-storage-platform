@@ -55,3 +55,13 @@ export const getSharedFilesWithMe = async () => {
 
   return response.data;
 };
+
+export const getPdfAnalysisOptions = async (signal) => {
+  const response = await api.get("/files/analysis-options", { signal });
+  return response.data;
+};
+
+export const analyzePdfFile = async (fileId, language, signal) => {
+  const response = await api.post(`/files/${fileId}/analysis`, { language }, { signal });
+  return response.data;
+};

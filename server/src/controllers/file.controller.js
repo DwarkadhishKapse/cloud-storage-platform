@@ -1,5 +1,6 @@
 import asyncHandler from "../utils/asyncHandler.js";
 import { deliverFile, deliverVideoThumbnail } from "../services/file-delivery.service.js";
+import { analyzePdf, getPdfAnalysisOptions } from "../services/pdf-analysis.service.js";
 
 import {
   uploadFileService,
@@ -68,4 +69,20 @@ export const previewFile = asyncHandler(async (req, res) => {
 export const getVideoThumbnail = asyncHandler(async (req, res) => {
   const file = await getFileForDownloadService(req.params.id, req.user.id, true);
   await deliverVideoThumbnail(res, file);
+});
+
+export const getAnalysisOptions = (req, res) => res.json(getPdfAnalysisOptions());
+
+export const analyzeFile = asyncHandler(async (req, res) => {
+  const cancellation = new AbortController();
+  const onClose = () => cancellation.abort();
+  res.once("close", onClose);
+  try {
+    const file = await getFileForDownloadService(req.params.id, req.user.id);
+    const language = req.body?.language ?? "en";
+    const analysis = await analyzePdf(file, req.user.id, language, cancellation.signal);
+    if (!res.destroyed) res.json({ success: true, language, analysis });
+  } finally {
+    res.off("close", onClose);
+  }
 });

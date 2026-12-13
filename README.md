@@ -39,6 +39,7 @@ The signed-in views below use sample files and a demo profile.
 
 - Upload and manage files using Cloudinary
 - Preview files and view file details
+- Explain PDFs in 12 languages with key points, detailed sections, and page references
 - Mark files as favorites
 - Move files to trash, restore, or permanently delete them
 
@@ -201,6 +202,7 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
 | --- | --- |
 | `/api/auth` | Registration, login, logout, and current user |
 | `/api/files` | File management |
+| `POST /api/files/:id/analysis` | Generate an explanation for a PDF you own |
 | `/api/folders` | Folder management |
 | `/api/shares` | File and folder sharing |
 | `/api/search` | Search functionality |
@@ -219,6 +221,12 @@ Set the Vercel project root to `client` and the framework to Vite. The checked-i
 Set the Render service root to `server`, build command to `npm ci --include=dev && npm run migrate:deploy`, start command to `npm start`, and health check path to `/api/health`. The build applies database migrations and the health endpoint checks PostgreSQL connectivity. Set `NODE_ENV=production` and configure the database, JWT, and Cloudinary variables from the backend setup. Use `FRONTEND_URL` for additional approved frontend origins, separated by commas.
 
 Password recovery uses Resend when `RESEND_API_KEY`, `PASSWORD_RESET_FROM` (a verified sender), and `PASSWORD_RESET_URL` (the public frontend origin) are configured on Render.
+
+### PDF analyzer
+
+Set `GEMINI_API_KEY` on the backend to enable analysis. The default model is `gemini-3.1-flash-lite`. Use `GEMINI_PDF_MODEL` to select another Gemini model that supports PDF inputs and structured outputs. The analyzer accepts PDFs up to 15 MB.
+
+Open a PDF you own, choose **PDF analyzer**, select a language, and select **Analyze PDF**. The app sends the PDF to Google Gemini when you start analysis. ClouD displays the explanation in the preview and does not save it to the database. [Gemini document processing](https://ai.google.dev/gemini-api/docs/document-processing)
 
 New uploads use Cloudinary authenticated delivery. Files uploaded before this change have legacy Cloudinary delivery URLs. For those files, existing direct Cloudinary URLs stay accessible until the assets are migrated to authenticated delivery and their stored URLs are updated.
 

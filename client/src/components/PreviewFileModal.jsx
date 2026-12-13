@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { FiX, FiFileText } from "react-icons/fi";
 import { apiUrl } from "../services/api";
+import useAuthStore from "../store/useAuthStore";
+import PdfAnalysisPanel from "./PdfAnalysisPanel";
 
 const PreviewContent = ({ file, previewUrl }) => {
   const [previewError, setPreviewError] = useState(false);
@@ -81,27 +83,48 @@ const PreviewFileModal = ({ file, onClose }) => {
 
   if (!file) return null;
 
+  return <PreviewDialog key={file.id} file={file} onClose={onClose} />;
+};
+
+const PreviewDialog = ({ file, onClose }) => {
+  const userId = useAuthStore((state) => state.user?.id);
+  const [analyzing, setAnalyzing] = useState(null);
   const previewUrl = apiUrl(`/files/${file.id}/preview`);
+  const canAnalyze = (file.mimeType === "application/pdf" || /\.pdf$/i.test(file.name))
+    && file.ownerId === userId && !file.isTrashed;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6">
-      <div className="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-          <h2 className="truncate pr-4 text-lg font-semibold text-slate-900">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-6">
+      <div role="dialog" aria-labelledby="preview-file-title" aria-modal="true"
+        className="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-6">
+          <h2 id="preview-file-title" className="min-w-0 flex-1 truncate text-lg font-semibold text-slate-900">
             {file.name}
           </h2>
 
+          {canAnalyze && (
+            <button type="button" aria-pressed={Boolean(analyzing)} onClick={() => setAnalyzing((open) => !open)}
+              className="shrink-0 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100">
+              {analyzing ? "Back to preview" : "PDF analyzer"}
+            </button>
+          )}
           <button
             onClick={onClose}
+            aria-label="Close file preview"
             className="rounded-xl p-2 transition-colors hover:bg-slate-100"
           >
             <FiX size={24} />
           </button>
         </div>
 
-        <div className="flex flex-1 items-center justify-center overflow-auto bg-slate-50 p-6">
-          <PreviewContent key={file.id} file={file} previewUrl={previewUrl} />
+        <div className={analyzing ? "hidden" : "flex min-h-0 flex-1 items-center justify-center overflow-auto bg-slate-50 p-3 sm:p-6"}>
+          <PreviewContent file={file} previewUrl={previewUrl} />
         </div>
+        {analyzing !== null && (
+          <div className={analyzing ? "min-h-0 flex-1 overflow-y-auto bg-slate-50" : "hidden"}>
+            <PdfAnalysisPanel file={file} />
+          </div>
+        )}
       </div>
     </div>
   );

@@ -12,6 +12,42 @@ const getDeliveryOptions = (file) => {
   return { resource_type: resourceType, type, version, format };
 };
 
+const getStoredFileUrl = (file, options) => options.type === "authenticated"
+  ? cloudinary.url(file.publicId, { ...options, secure: true, sign_url: true })
+  : file.url;
+
+export const readStoredFile = async (file, maxBytes, signal) => {
+  const url = getStoredFileUrl(file, getDeliveryOptions(file));
+  let response;
+  try {
+    response = await fetch(url, { signal });
+  } catch {
+    throw new ApiError(502, "Unable to read the file from storage.");
+  }
+  if (!response.ok || !response.body) {
+    await response.body?.cancel();
+    throw new ApiError(502, "Unable to read the file from storage.");
+  }
+  if (Number(response.headers.get("content-length")) > maxBytes) {
+    await response.body.cancel();
+    throw new ApiError(413, "This PDF is too large to analyze.");
+  }
+
+  const chunks = [];
+  let total = 0;
+  try {
+    for await (const chunk of response.body) {
+      total += chunk.byteLength;
+      if (total > maxBytes) throw new ApiError(413, "This PDF is too large to analyze.");
+      chunks.push(chunk);
+    }
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(502, "Unable to read the file from storage.");
+  }
+  return Buffer.concat(chunks, total);
+};
+
 export const removeStoredFile = async (file) => {
   const { resource_type, type } = getDeliveryOptions(file);
   const response = await cloudinary.uploader.destroy(file.publicId, {
@@ -34,9 +70,7 @@ const previewTypes = new Set([
 
 export const deliverFile = async (req, res, file, preview = false) => {
   const options = getDeliveryOptions(file);
-  const url = options.type === "authenticated"
-    ? cloudinary.url(file.publicId, { ...options, secure: true, sign_url: true })
-    : file.url;
+  const url = getStoredFileUrl(file, options);
   const headers = req.headers.range ? { range: req.headers.range } : undefined;
   const signal = AbortSignal.timeout(90_000);
   let response;

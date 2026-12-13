@@ -14,6 +14,8 @@ import {
   downloadFile,
   previewFile,
   getVideoThumbnail,
+  getAnalysisOptions,
+  analyzeFile,
 } from "../controllers/file.controller.js";
 
 const router = Router();
@@ -21,6 +23,8 @@ const router = Router();
 router.post("/upload", protect, upload.single("file"), uploadFile);
 router.get("/", protect, getFiles);
 router.get("/trash", protect, getTrashedFiles);
+router.get("/analysis-options", protect, getAnalysisOptions);
+router.post("/:id/analysis", protect, analyzeFile);
 router.get("/:id/download", protect, downloadFile);
 router.get("/:id/preview", protect, previewFile);
 router.get("/:id/thumbnail", protect, getVideoThumbnail);
