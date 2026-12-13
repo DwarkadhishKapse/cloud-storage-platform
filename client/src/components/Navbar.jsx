@@ -116,7 +116,10 @@ const Navbar = ({ onToggleMenu, menuOpen }) => {
 
               <div className="py-1">
                 <button
-                  onClick={() => setIsProfileOpen(false)}
+                  onClick={() => {
+                    setIsProfileOpen(false);
+                    navigate("/profile");
+                  }}
                   className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-slate-700 transition hover:bg-slate-50"
                 >
                   <FiUser size={18} />

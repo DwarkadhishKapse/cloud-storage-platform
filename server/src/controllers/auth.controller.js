@@ -4,6 +4,7 @@ import {
   loginUser,
   requestPasswordReset,
   resetPassword,
+  updateUserProfile,
 } from "../services/auth.service.js";
 
 const cookieOptions = {
@@ -71,5 +72,14 @@ export const getCurrentUser = asyncHandler(async (req, res) => {
   return res.status(200).json({
     success: true,
     user: req.user,
+  });
+});
+
+export const updateProfile = asyncHandler(async (req, res) => {
+  const user = await updateUserProfile(req.user.id, req.body);
+  return res.status(200).json({
+    success: true,
+    message: "Profile updated successfully.",
+    user,
   });
 });

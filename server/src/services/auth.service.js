@@ -88,6 +88,34 @@ export const loginUser = async (userData) => {
   };
 };
 
+export const updateUserProfile = async (userId, userData) => {
+  if (!userData || typeof userData !== "object" || Array.isArray(userData)) {
+    throw new ApiError(400, "Profile details are required.");
+  }
+
+  const profile = Object.fromEntries(
+    ["firstName", "lastName", "username", "phoneNumber"].map((field) => [
+      field, typeof userData[field] === "string" ? userData[field].trim() : "",
+    ]),
+  );
+  if (Object.values(profile).some((value) => !value || value.length > 50)) {
+    throw new ApiError(400, "Name, username, and phone fields are required and limited to 50 characters.");
+  }
+
+  try {
+    return await prisma.user.update({
+      where: { id: userId },
+      data: profile,
+      select: userProfile,
+    });
+  } catch (error) {
+    if (error.code === "P2002") {
+      throw new ApiError(409, "Username or phone number already exists.");
+    }
+    throw error;
+  }
+};
+
 const hashResetToken = (token) => createHash("sha256").update(token).digest("hex");
 const resetLifetime = 30 * 60 * 1000;
 

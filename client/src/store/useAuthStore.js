@@ -4,6 +4,7 @@ import {
   loginUser,
   logoutUser,
   getCurrentUser,
+  updateProfile as updateProfileApi,
 } from "../services/auth.service";
 
 const useAuthStore = create((set) => ({
@@ -28,6 +29,12 @@ const useAuthStore = create((set) => ({
       sessionError: "",
     });
 
+    return response;
+  },
+
+  updateProfile: async (profile) => {
+    const response = await updateProfileApi(profile);
+    set({ user: response.user });
     return response;
   },
 

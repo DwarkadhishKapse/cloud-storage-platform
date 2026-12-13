@@ -15,6 +15,7 @@ import SharedWithMePage from "../pages/SharedWithMePage";
 import SearchPage from "../pages/SearchPage";
 import PublicSharePage from "../pages/PublicSharePage";
 import PasswordRecoveryPage from "../pages/PasswordRecoveryPage";
+import ProfilePage from "../pages/ProfilePage";
 
 import ProtectedRoute from "./ProtectedRoute";
 
@@ -38,6 +39,7 @@ const AppRoutes = () => {
           <Route path="/shared-with-me" element={<SharedWithMePage />} />
           <Route path="/trash" element={<TrashPage />} />
           <Route path="/search" element={<SearchPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
           <Route path="/folder/:id" element={<FolderPage />} />
         </Route>
       </Route>

@@ -7,6 +7,7 @@ import {
   getCurrentUser,
   forgotPassword,
   resetUserPassword,
+  updateProfile,
 } from "../controllers/auth.controller.js";
 
 const router = Router();
@@ -17,5 +18,6 @@ router.post("/logout", logout);
 router.post("/forgot-password", forgotPassword);
 router.post("/reset-password", resetUserPassword);
 router.get("/me", protect, getCurrentUser);
+router.patch("/profile", protect, updateProfile);
 
 export default router;
