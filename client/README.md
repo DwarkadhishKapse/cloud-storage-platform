@@ -1,16 +1,27 @@
-# React + Vite
+# ClouD frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The ClouD frontend is a React and Vite application for browsing, uploading, and sharing files. Follow the [backend setup](../README.md#2-set-up-the-backend) to start the API before testing those workflows locally.
 
-Currently, two official plugins are available:
+## Local development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+From the repository root, run:
 
-## React Compiler
+```sh
+cd client
+npm ci
+npm run dev
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Open [http://localhost:5173](http://localhost:5173). Vite forwards `/api` requests to the backend at `http://localhost:5000`. For local development with a different backend, set `VITE_API_URL` in `client/.env` to its API base URL, including the `/api` path.
 
-## Expanding the ESLint configuration
+## Checks and production build
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Run these commands from `client`:
+
+| Command | Purpose |
+| --- | --- |
+| `npm run lint` | Run ESLint on the frontend. |
+| `npm run build` | Build production assets into `dist/`. |
+| `npm run preview` | Preview the most recent production build locally. |
+
+The production build makes same-origin `/api` requests. On Vercel, [`vercel.json`](vercel.json) routes those requests to the deployed backend and serves the React app for direct page links. See the [deployment guide](../README.md#deployment) for service settings.
