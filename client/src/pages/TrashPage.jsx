@@ -227,6 +227,7 @@ const TrashPage = () => {
             {rootFiles.map((file) => (
               <TrashFileCard
                 key={file.id}
+                file={file}
                 name={file.name}
                 size={formatFileSize(file.size)}
                 onClick={() => setPreviewFile(file)}

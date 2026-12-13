@@ -1,13 +1,14 @@
-import { FiFileText, FiRotateCcw, FiXCircle } from "react-icons/fi";
+import { FiRotateCcw, FiXCircle } from "react-icons/fi";
+import FileThumbnail from "./FileThumbnail";
 
-const TrashFileCard = ({ name, size, onClick, onRestore, onDeleteForever }) => {
+const TrashFileCard = ({ file, name, size, onClick, onRestore, onDeleteForever }) => {
   return (
     <div
       onClick={onClick}
       className="flex cursor-pointer items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-slate-300 hover:shadow-md"
     >
       <div className="flex min-w-0 items-center gap-4">
-        <FiFileText size={28} className="shrink-0 text-slate-500" />
+        <FileThumbnail file={file} />
 
         <div className="min-w-0">
           <h3 className="truncate font-semibold text-slate-800">{name}</h3>

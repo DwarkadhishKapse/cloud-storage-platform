@@ -28,7 +28,8 @@ export const fileMetadata = ({ url, publicId, shareToken, size, ...file }) => ({
 
 const previewTypes = new Set([
   "application/pdf", "image/jpeg", "image/png", "image/gif",
-  "image/webp", "image/avif", "image/bmp",
+  "image/webp", "image/avif", "image/bmp", "video/mp4", "video/webm",
+  "video/ogg", "video/quicktime", "video/mpeg", "video/x-msvideo",
 ]);
 
 export const deliverFile = async (req, res, file, preview = false) => {
@@ -55,18 +56,58 @@ export const deliverFile = async (req, res, file, preview = false) => {
     throw new ApiError(502, "Unable to read the file from storage.");
   }
 
-  const upstreamType = response.headers.get("content-type")?.split(";")[0];
-  const inline = preview && previewTypes.has(upstreamType);
+  const upstreamType = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  const storedType = file.mimeType?.split(";")[0].trim().toLowerCase();
+  const storedTypeMatchesResource = (options.resource_type === "image" && storedType?.startsWith("image/"))
+    || (options.resource_type === "video" && storedType?.startsWith("video/"))
+    || (options.resource_type === "raw" && storedType === "application/pdf");
+  const inlineType = preview && previewTypes.has(upstreamType)
+    ? upstreamType
+    : preview && (!upstreamType || upstreamType === "application/octet-stream")
+      && storedTypeMatchesResource && previewTypes.has(storedType) ? storedType : null;
   res.attachment(file.name);
-  if (inline) {
+  if (inlineType) {
     res.set("Content-Disposition", "inline");
   }
-  res.set("Content-Type", inline ? upstreamType : "application/octet-stream");
+  res.set("Content-Type", inlineType || "application/octet-stream");
   res.set("X-Content-Type-Options", "nosniff");
   for (const header of ["content-range", "accept-ranges"]) {
     const value = response.headers.get(header);
     if (value) res.set(header, value);
   }
+  const length = response.headers.get("content-length");
+  if (length && !response.headers.has("content-encoding")) res.set("Content-Length", length);
+  res.status(response.status);
+  if (!response.body) return res.end();
+  await pipeline(Readable.fromWeb(response.body), res);
+};
+
+export const deliverVideoThumbnail = async (res, file) => {
+  const options = getDeliveryOptions(file);
+  if (options.resource_type !== "video") {
+    throw new ApiError(415, "A thumbnail is not available for this file.");
+  }
+
+  const url = cloudinary.url(file.publicId, {
+    ...options,
+    format: "jpg",
+    secure: true,
+    sign_url: options.type === "authenticated",
+  });
+
+  let response;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(90_000) });
+  } catch {
+    throw new ApiError(502, "Unable to read the video thumbnail from storage.");
+  }
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new ApiError(502, "Unable to read the video thumbnail from storage.");
+  }
+
+  res.set("Content-Type", "image/jpeg");
+  res.set("X-Content-Type-Options", "nosniff");
   const length = response.headers.get("content-length");
   if (length && !response.headers.has("content-encoding")) res.set("Content-Length", length);
   res.status(response.status);

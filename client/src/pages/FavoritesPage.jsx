@@ -140,6 +140,7 @@ const FavoritesPage = () => {
             {favoriteFiles.map((file) => (
               <FileCard
                 key={file.id}
+                file={file}
                 name={file.name}
                 size={formatFileSize(file.size)}
                 isFavorite={file.isFavorite}

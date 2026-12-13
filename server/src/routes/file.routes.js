@@ -13,6 +13,7 @@ import {
   toggleFileFavorite,
   downloadFile,
   previewFile,
+  getVideoThumbnail,
 } from "../controllers/file.controller.js";
 
 const router = Router();
@@ -22,6 +23,7 @@ router.get("/", protect, getFiles);
 router.get("/trash", protect, getTrashedFiles);
 router.get("/:id/download", protect, downloadFile);
 router.get("/:id/preview", protect, previewFile);
+router.get("/:id/thumbnail", protect, getVideoThumbnail);
 router.patch("/:id/favorite", protect, toggleFileFavorite);
 router.patch("/:id/trash", protect, moveFileToTrash);
 router.patch("/:id/restore", protect, restoreFile);

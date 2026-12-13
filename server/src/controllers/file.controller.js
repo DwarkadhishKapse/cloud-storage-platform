@@ -1,5 +1,5 @@
 import asyncHandler from "../utils/asyncHandler.js";
-import { deliverFile } from "../services/file-delivery.service.js";
+import { deliverFile, deliverVideoThumbnail } from "../services/file-delivery.service.js";
 
 import {
   uploadFileService,
@@ -63,4 +63,9 @@ export const downloadFile = asyncHandler(async (req, res) => {
 export const previewFile = asyncHandler(async (req, res) => {
   const file = await getFileForDownloadService(req.params.id, req.user.id, true);
   await deliverFile(req, res, file, true);
+});
+
+export const getVideoThumbnail = asyncHandler(async (req, res) => {
+  const file = await getFileForDownloadService(req.params.id, req.user.id, true);
+  await deliverVideoThumbnail(res, file);
 });
