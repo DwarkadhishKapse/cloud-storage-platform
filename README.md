@@ -9,6 +9,10 @@ The application is built using React, Node.js, Express.js, PostgreSQL, Prisma OR
 - **Application:** [ClouD](https://cloud-storage-platform-rose.vercel.app)
 - **Backend:** [API Health Check](https://cloud-storage-platform-1.onrender.com/api/health)
 
+## Screenshot
+
+![ClouD sign-in page](docs/screenshots/sign-in.jpg)
+
 ## Features
 
 ### Authentication
