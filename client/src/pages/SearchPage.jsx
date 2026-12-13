@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import FolderCard from "../components/FolderCard";
@@ -15,7 +15,10 @@ import useViewStore from "../store/useViewStore";
 import useFileStore from "../store/useFileStore";
 import useFolderStore from "../store/useFolderStore";
 
+import useAuthStore from "../store/useAuthStore";
+
 const SearchPage = () => {
+  const userId = useAuthStore((state) => state.user?.id);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -170,12 +173,12 @@ const SearchPage = () => {
                     name={folder.name}
                     isFavorite={folder.isFavorite}
                     onClick={() => navigate(`/folder/${folder.id}`)}
-                    onFavorite={() => handleToggleFolderFavorite(folder.id)}
-                    onShare={() =>
+                    onFavorite={folder.ownerId === userId ? () => handleToggleFolderFavorite(folder.id) : undefined}
+                    onShare={folder.ownerId === userId ? () =>
                       setItemToShare({
                         item: folder,
                         type: "folder",
-                      })
+                      }) : undefined
                     }
                   />
                 ))}
@@ -207,14 +210,14 @@ const SearchPage = () => {
                     size={formatFileSize(file.size)}
                     isFavorite={file.isFavorite}
                     onClick={() => setPreviewFile(file)}
-                    onFavorite={() => handleToggleFileFavorite(file.id)}
+                    onFavorite={file.ownerId === userId ? () => handleToggleFileFavorite(file.id) : undefined}
                     onDownload={() => downloadFile(file)}
                     onDetail={() => setDetailFile(file)}
-                    onShare={() =>
+                    onShare={file.ownerId === userId ? () =>
                       setItemToShare({
                         item: file,
                         type: "file",
-                      })
+                      }) : undefined
                     }
                   />
                 ))}

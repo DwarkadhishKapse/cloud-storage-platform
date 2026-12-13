@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams, useOutletContext } from "react-router-dom";
 
 import Breadcrumb from "../components/Breadcrumb";
@@ -18,7 +18,10 @@ import { moveFileToTrash } from "../services/file.service";
 import { formatFileSize } from "../utils/formatFileSize";
 import { downloadFile } from "../utils/downloadFile";
 
+import useAuthStore from "../store/useAuthStore";
+
 const FolderPage = () => {
+  const userId = useAuthStore((state) => state.user?.id);
   const { id } = useParams();
   const navigate = useNavigate();
 
@@ -105,7 +108,6 @@ const FolderPage = () => {
         ),
       );
       setFolderToDelete(null);
-      navigate(-1);
     } catch (error) {
       console.error("Failed to move folder to trash:", error);
     }
@@ -145,12 +147,12 @@ const FolderPage = () => {
                 name={childFolder.name}
                 isFavorite={childFolder.isFavorite}
                 onClick={() => navigate(`/folder/${childFolder.id}`)}
-                onDelete={() => setFolderToDelete(childFolder)}
-                onShare={() =>
+                onDelete={childFolder.ownerId === userId ? () => setFolderToDelete(childFolder) : undefined}
+                onShare={childFolder.ownerId === userId ? () =>
                   setItemToShare({
                     item: childFolder,
                     type: "folder",
-                  })
+                  }) : undefined
                 }
               />
             ))}
@@ -170,15 +172,15 @@ const FolderPage = () => {
                 size={formatFileSize(file.size)}
                 isFavorite={file.isFavorite}
                 onClick={() => setPreviewFile(file)}
-                onFavorite={() => handleToggleFavorite(file.id)}
+                onFavorite={file.ownerId === userId ? () => handleToggleFavorite(file.id) : undefined}
                 onDownload={() => downloadFile(file)}
-                onDelete={() => setFileToDelete(file)}
+                onDelete={file.ownerId === userId ? () => setFileToDelete(file) : undefined}
                 onDetail={() => setDetailFile(file)}
-                onShare={() =>
+                onShare={file.ownerId === userId ? () =>
                   setItemToShare({
                     item: file,
                     type: "file",
-                  })
+                  }) : undefined
                 }
               />
             ))}

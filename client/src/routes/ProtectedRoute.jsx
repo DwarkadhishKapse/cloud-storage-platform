@@ -1,13 +1,26 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { Navigate, Outlet } from "react-router-dom";
 import useAuthStore from "../store/useAuthStore";
 
 const ProtectedRoute = () => {
-  const { isAuthenticated, loading, checkAuth } = useAuthStore();
+  const { isAuthenticated, loading, checkAuth, sessionError } = useAuthStore();
 
   useEffect(() => {
     checkAuth();
   }, [checkAuth]);
+
+  if (sessionError) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-white p-6">
+        <div className="space-y-4 text-center" role="alert">
+          <p>{sessionError}</p>
+          <button className="rounded-xl bg-emerald-600 px-4 py-2 text-white" onClick={checkAuth}>
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (

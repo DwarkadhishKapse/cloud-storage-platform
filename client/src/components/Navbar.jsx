@@ -1,11 +1,11 @@
-import React, { useState } from "react";
-import { FiGrid, FiList, FiLogOut, FiSearch, FiUser } from "react-icons/fi";
+import { useState } from "react";
+import { FiGrid, FiList, FiLogOut, FiMenu, FiSearch, FiUser } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
 import useViewStore from "../store/useViewStore";
 import useSearchStore from "../store/useSearchStore";
 import useAuthStore from "../store/useAuthStore";
 
-const Navbar = () => {
+const Navbar = ({ onToggleMenu, menuOpen }) => {
   const navigate = useNavigate();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
@@ -40,8 +40,12 @@ const Navbar = () => {
   };
 
   return (
-    <div className="flex h-20 items-center justify-between border-b border-slate-200 bg-white px-6">
-      <div className="relative w-96">
+    <div className="flex h-16 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 sm:gap-4 md:h-20 md:px-6">
+      <button type="button" aria-label="Open navigation" aria-controls="dashboard-navigation"
+        aria-expanded={menuOpen} onClick={onToggleMenu} className="rounded-lg p-2 text-slate-700 md:hidden">
+        <FiMenu size={22} />
+      </button>
+      <div className="relative min-w-0 max-w-96 flex-1">
         <FiSearch
           size={18}
           className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
@@ -57,7 +61,7 @@ const Navbar = () => {
         />
       </div>
 
-      <div className="flex items-center gap-4">
+      <div className="ml-auto flex items-center gap-1 sm:gap-4">
         <div className="flex items-center gap-2">
           <button
             onClick={() => setView("grid")}

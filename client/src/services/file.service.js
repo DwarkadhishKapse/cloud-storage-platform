@@ -12,8 +12,8 @@ export const getTrashedFiles = async () => {
   return response.data;
 };
 
-export const uploadFile = async (formData) => {
-  const response = await api.post("/files/upload", formData);
+export const uploadFile = async (formData, onUploadProgress) => {
+  const response = await api.post("/files/upload", formData, { onUploadProgress });
 
   return response.data;
 };

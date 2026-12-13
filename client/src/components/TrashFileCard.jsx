@@ -1,4 +1,3 @@
-import React from "react";
 import { FiFileText, FiRotateCcw, FiXCircle } from "react-icons/fi";
 
 const TrashFileCard = ({ name, size, onClick, onRestore, onDeleteForever }) => {

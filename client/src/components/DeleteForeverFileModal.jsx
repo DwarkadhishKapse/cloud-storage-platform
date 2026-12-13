@@ -1,4 +1,3 @@
-import React from "react";
 
 const DeleteForeverFileModal = ({ file, onClose, onConfirm }) => {
   if (!file) return null;

@@ -16,27 +16,19 @@ const getHigherRole = (currentRole, newRole) => {
 };
 
 const getFolderAncestors = async (folderId) => {
-  const folders = await prisma.folder.findMany({
-    select: {
-      id: true,
-      parentId: true,
-      ownerId: true,
-      isTrashed: true,
-    },
-  });
-
-  const folderMap = new Map(folders.map((folder) => [folder.id, folder]));
-
   const ancestors = [];
-  let currentFolder = folderMap.get(folderId);
-
-  while (currentFolder?.parentId) {
-    const parentFolder = folderMap.get(currentFolder.parentId);
-
-    if (!parentFolder) break;
-
-    ancestors.push(parentFolder);
-    currentFolder = parentFolder;
+  const visited = new Set([folderId]);
+  let current = await prisma.folder.findUnique({
+    where: { id: folderId }, select: { parentId: true, ownerId: true },
+  });
+  const ownerId = current?.ownerId;
+  while (current?.parentId && !visited.has(current.parentId)) {
+    visited.add(current.parentId);
+    current = await prisma.folder.findFirst({
+      where: { id: current.parentId, ownerId },
+      select: { id: true, parentId: true, isTrashed: true },
+    });
+    if (current) ancestors.push(current);
   }
 
   return ancestors;
@@ -230,4 +222,55 @@ export const getPublicFolderAccessService = async (shareToken) => {
     source: "PUBLIC_LINK",
     folder,
   };
+};
+
+const resolvePublicFolder = async (shareToken, folderId) => {
+  if (folderId !== undefined && (
+    typeof folderId !== "string" || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(folderId)
+  )) {
+    throw new ApiError(404, "Shared folder not found.");
+  }
+  const { folder: root } = await getPublicFolderAccessService(shareToken);
+  const breadcrumb = [];
+  const seen = new Set();
+  let currentId = folderId || root.id;
+
+  while (currentId !== root.id && !seen.has(currentId)) {
+    seen.add(currentId);
+    const folder = await prisma.folder.findFirst({
+      where: { id: currentId, ownerId: root.ownerId, isTrashed: false },
+      select: { id: true, name: true, parentId: true },
+    });
+    if (!folder?.parentId) throw new ApiError(404, "Shared folder not found.");
+    breadcrumb.unshift({ id: folder.id, name: folder.name });
+    currentId = folder.parentId;
+  }
+  if (currentId !== root.id) throw new ApiError(404, "Shared folder not found.");
+  breadcrumb.unshift({ id: root.id, name: root.name });
+  return { folder: breadcrumb.at(-1), breadcrumb, ownerId: root.ownerId };
+};
+
+export const getPublicFolderContents = async (shareToken, folderId) => {
+  const { folder, breadcrumb, ownerId } = await resolvePublicFolder(shareToken, folderId);
+  const [folders, files] = await Promise.all([
+    prisma.folder.findMany({
+      where: { parentId: folder.id, ownerId, isTrashed: false },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.file.findMany({
+      where: { folderId: folder.id, ownerId, isTrashed: false },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+  return { folder, folders, files, breadcrumb };
+};
+
+export const getPublicFolderFile = async (shareToken, folderId, fileId) => {
+  const { folder, ownerId } = await resolvePublicFolder(shareToken, folderId);
+  const file = await prisma.file.findFirst({
+    where: { id: fileId, folderId: folder.id, ownerId, isTrashed: false },
+  });
+  if (!file) throw new ApiError(404, "Shared file not found.");
+  return file;
 };

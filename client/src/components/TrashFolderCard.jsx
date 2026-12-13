@@ -1,4 +1,4 @@
-import React from "react";
+import { useState } from "react";
 import {
   FiChevronDown,
   FiChevronRight,
@@ -21,7 +21,7 @@ const TrashFolderCard = ({
   onDeleteForeverFile,
   isNested = false,
 }) => {
-  const [isExpanded, setIsExpanded] = React.useState(!isNested);
+  const [isExpanded, setIsExpanded] = useState(!isNested);
 
   const hasChildren = folders.length > 0 || files.length > 0;
 

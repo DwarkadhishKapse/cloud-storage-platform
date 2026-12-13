@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import useFolderStore from "../store/useFolderStore";
@@ -25,7 +25,10 @@ import {
 
 import { getFolders } from "../services/folder.service";
 
+import useAuthStore from "../store/useAuthStore";
+
 const MyFilesPage = () => {
+  const userId = useAuthStore((state) => state.user?.id);
   const navigate = useNavigate();
 
   const {
@@ -82,9 +85,9 @@ const MyFilesPage = () => {
     fetchMyFiles();
   }, [setFiles, setFolders]);
 
-  const activeFolders = folders.filter((folder) => !folder.isTrashed);
+  const activeFolders = folders.filter((folder) => folder.ownerId === userId && !folder.isTrashed);
 
-  const activeFiles = files.filter((file) => !file.isTrashed);
+  const activeFiles = files.filter((file) => file.ownerId === userId && !file.isTrashed);
 
   const filteredFolders = activeFolders.filter((folder) =>
     folder.name.toLowerCase().includes(normalizedQuery),

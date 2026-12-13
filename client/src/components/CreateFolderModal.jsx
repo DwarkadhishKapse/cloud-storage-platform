@@ -1,21 +1,13 @@
-import React, { useEffect, useState } from "react";
+import { useState } from "react";
 import useFolderStore from "../store/useFolderStore";
 import { createFolder } from "../services/folder.service";
 
-const CreateFolderModal = ({ isOpen, onClose, parentId, onFolderCreated }) => {
+const CreateFolderModal = ({ onClose, parentId, onFolderCreated }) => {
   const [folderName, setFolderName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const { addFolder } = useFolderStore();
-
-  useEffect(() => {
-    if (!isOpen) {
-      setFolderName("");
-      setLoading(false);
-    }
-  }, [isOpen]);
-
-  if (!isOpen) return null;
 
   const handleCreateFolder = async () => {
     const name = folderName.trim();
@@ -26,6 +18,7 @@ const CreateFolderModal = ({ isOpen, onClose, parentId, onFolderCreated }) => {
 
     try {
       setLoading(true);
+      setErrorMessage("");
 
       const response = await createFolder({
         name,
@@ -41,7 +34,7 @@ const CreateFolderModal = ({ isOpen, onClose, parentId, onFolderCreated }) => {
       setFolderName("");
       onClose();
     } catch (error) {
-      console.error("Failed to create folder:", error);
+      setErrorMessage(error.response?.data?.message || "Could not create the folder.");
     } finally {
       setLoading(false);
     }
@@ -74,9 +67,11 @@ const CreateFolderModal = ({ isOpen, onClose, parentId, onFolderCreated }) => {
           onChange={(e) => setFolderName(e.target.value)}
           onKeyDown={handleKeyDown}
           autoFocus
+          maxLength={100}
           disabled={loading}
           className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 disabled:bg-slate-50"
         />
+        {errorMessage && <p className="mt-3 text-sm text-red-700" role="alert">{errorMessage}</p>}
 
         <div className="mt-6 flex justify-end gap-3">
           <button

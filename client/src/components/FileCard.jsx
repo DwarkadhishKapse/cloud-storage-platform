@@ -1,4 +1,3 @@
-import React from "react";
 import FileActionsMenu from "./FileActionsMenu";
 import { FiFileText } from "react-icons/fi";
 

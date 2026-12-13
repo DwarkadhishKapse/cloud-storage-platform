@@ -17,6 +17,8 @@ import {
   getFolderAccess,
   getPublicFileAccess,
   getPublicFolderAccess,
+  downloadPublicFile,
+  downloadPublicFolderFile,
   getSharedFilesWithMe,
   getSharedFoldersWithMe,
 } from "../controllers/share.controller.js";
@@ -25,6 +27,8 @@ const router = Router();
 
 router.get("/public/files/:shareToken", getPublicFileAccess);
 router.get("/public/folders/:shareToken", getPublicFolderAccess);
+router.get("/public/files/:shareToken/download", downloadPublicFile);
+router.get("/public/folders/:shareToken/:folderId/files/:fileId/download", downloadPublicFolderFile);
 
 router.get("/shared-with-me/files", protect, getSharedFilesWithMe);
 router.get("/shared-with-me/folders", protect, getSharedFoldersWithMe);

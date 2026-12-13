@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import useAuthStore from "../store/useAuthStore";
 
@@ -86,6 +86,9 @@ const LoginPage = () => {
             >
               Password
             </label>
+            <Link to="/forgot-password" className="text-sm font-medium text-emerald-700 hover:underline">
+              Forgot password?
+            </Link>
           </div>
 
           <input

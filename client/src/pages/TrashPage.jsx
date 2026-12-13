@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import useFolderStore from "../store/useFolderStore";
 import useFileStore from "../store/useFileStore";
@@ -29,6 +29,7 @@ const TrashPage = () => {
   const { files, setFiles, restoreFile, permanentlyDeleteFile } =
     useFileStore();
 
+  const [actionError, setActionError] = useState("");
   const [folderToDelete, setFolderToDelete] = useState(null);
   const [fileToDelete, setFileToDelete] = useState(null);
   const [previewFile, setPreviewFile] = useState(null);
@@ -101,19 +102,21 @@ const TrashPage = () => {
   const { rootFolders, rootFiles } = buildTrashTree(trashFolders, trashFiles);
 
   const handleRestoreFile = async (file) => {
+    setActionError("");
     try {
       await restoreFileApi(file.id);
       restoreFile(file.id);
     } catch (error) {
-      console.error("Failed to restore file:", error);
+      setActionError(error.response?.data?.message || "Could not restore this file.");
     }
   };
 
   const handleRestoreFolder = async (folder) => {
+    setActionError("");
     try {
       await restoreFolder(folder.id);
     } catch (error) {
-      console.error("Failed to restore folder:", error);
+      setActionError(error.response?.data?.message || "Could not restore this folder.");
     }
   };
 
@@ -183,6 +186,7 @@ const TrashPage = () => {
 
   return (
     <div>
+      {actionError && <p role="alert" className="mb-4 text-sm text-red-700">{actionError}</p>}
       <h1 className="mb-8 text-4xl font-bold text-slate-900">Trash</h1>
 
       {rootFolders.length > 0 && (

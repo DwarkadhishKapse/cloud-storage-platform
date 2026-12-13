@@ -1,15 +1,7 @@
-import React, { useEffect, useState } from "react";
+import { useState } from "react";
 
-const RenameFolderModal = ({ folder, onClose, onConfirm }) => {
-  const [folderName, setFolderName] = useState("");
-
-  useEffect(() => {
-    if (folder) {
-      setFolderName(folder.name);
-    }
-  }, [folder]);
-
-  if (!folder) return null;
+const RenameFolderForm = ({ folder, onClose, onConfirm }) => {
+  const [folderName, setFolderName] = useState(folder.name);
   
   return (
     <div className="fixed inset-0 flex items-center justify-center bg-black/30">
@@ -18,6 +10,7 @@ const RenameFolderModal = ({ folder, onClose, onConfirm }) => {
 
         <input
           value={folderName}
+          maxLength={100}
           onChange={(e) => setFolderName(e.target.value)}
           className="mt-6 w-full rounded-2xl border border-slate-200 px-4 py-3 outline-none focus:border-emerald-500"
         />
@@ -31,7 +24,8 @@ const RenameFolderModal = ({ folder, onClose, onConfirm }) => {
           </button>
 
           <button
-            onClick={() => onConfirm(folderName)}
+            onClick={() => onConfirm(folderName.trim())}
+            disabled={!folderName.trim()}
             className="rounded-2xl bg-emerald-600 px-5 py-2 text-white hover:bg-emerald-700"
           >
             Save
@@ -41,5 +35,9 @@ const RenameFolderModal = ({ folder, onClose, onConfirm }) => {
     </div>
   );
 };
+
+const RenameFolderModal = ({ folder, ...props }) => folder
+  ? <RenameFolderForm key={folder.id} folder={folder} {...props} />
+  : null;
 
 export default RenameFolderModal;

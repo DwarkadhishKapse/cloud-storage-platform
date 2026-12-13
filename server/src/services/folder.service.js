@@ -1,10 +1,10 @@
 import prisma from "../lib/prisma.js";
+import { fileMetadata, removeStoredFile } from "./file-delivery.service.js";
 import ApiError from "../utils/ApiError.js";
-import cloudinary from "../config/cloudinary.js";
 import { getFolderAccessService } from "./access.service.js";
 
-const getFolderSubtree = async (folderId, ownerId) => {
-  const folders = await prisma.folder.findMany({
+const getFolderSubtree = async (folderId, ownerId, database = prisma) => {
+  const folders = await database.folder.findMany({
     where: {
       ownerId,
     },
@@ -58,44 +58,27 @@ const getFolderSubtreeIds = (folders) => {
   return folders.map((folder) => folder.id);
 };
 
+const getFolderName = (data) => {
+  const name = typeof data?.name === "string" ? data.name.trim() : "";
+  if (!name || Array.from(name).length > 100) {
+    throw new ApiError(400, "Folder names must be between 1 and 100 characters.");
+  }
+  return name;
+};
+
 export const createFolderService = async (folderData, ownerId) => {
-  const { name, parentId } = folderData;
+  const name = getFolderName(folderData);
+  const parentId = folderData?.parentId || null;
 
-  if (!name) {
-    throw new ApiError(400, "Folder name is required.");
-  }
-
-  let parentFolder = null;
-
-  if (parentId) {
-    parentFolder = await prisma.folder.findUnique({
-      where: {
-        id: parentId,
-      },
-    });
-
-    if (!parentFolder) {
-      throw new ApiError(404, "Parent folder not found.");
+  const folder = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${ownerId}::uuid FOR UPDATE`;
+    if (parentId) {
+      const parent = await tx.folder.findUnique({ where: { id: parentId } });
+      if (!parent) throw new ApiError(404, "Parent folder not found.");
+      if (parent.ownerId !== ownerId) throw new ApiError(403, "You are not allowed to access this folder.");
+      if (parent.isTrashed) throw new ApiError(400, "Cannot create a folder inside a trashed folder.");
     }
-
-    if (parentFolder.ownerId !== ownerId) {
-      throw new ApiError(403, "You are not allowed to access this folder.");
-    }
-
-    if (parentFolder.isTrashed) {
-      throw new ApiError(
-        400,
-        "Cannot create a folder inside a trashed folder.",
-      );
-    }
-  }
-
-  const folder = await prisma.folder.create({
-    data: {
-      name,
-      parentId,
-      ownerId,
-    },
+    return tx.folder.create({ data: { name, parentId, ownerId } });
   });
 
   return {
@@ -110,6 +93,7 @@ export const getFoldersService = async (userId) => {
     where: {
       parentId: null,
       isTrashed: false,
+      OR: [{ ownerId: userId }, { shares: { some: { userId } } }],
     },
     include: {
       owner: {
@@ -135,24 +119,14 @@ export const getFoldersService = async (userId) => {
     },
   });
 
-  const accessibleFolders = folders.filter((folder) => {
-    if (folder.ownerId === userId) return true;
-    if (folder.shares.length > 0) return true;
-    return false;
-  });
-
   return {
     success: true,
-    folders: accessibleFolders,
+    folders,
   };
 };
 
 export const renameFolderService = async (folderId, folderData, ownerId) => {
-  const { name } = folderData;
-
-  if (!name) {
-    throw new ApiError(400, "Folder name is required.");
-  }
+  const name = getFolderName(folderData);
 
   const folder = await prisma.folder.findUnique({
     where: {
@@ -206,154 +180,163 @@ export const getTrashedFoldersService = async (ownerId) => {
 };
 
 export const moveFolderToTrashService = async (folderId, ownerId) => {
-  const folder = await prisma.folder.findUnique({
-    where: {
-      id: folderId,
-    },
-  });
-
-  if (!folder) {
-    throw new ApiError(404, "Folder not found.");
-  }
-
-  if (folder.ownerId !== ownerId) {
-    throw new ApiError(403, "You are not allowed to modify this folder.");
-  }
-
-  if (folder.isTrashed) {
-    throw new ApiError(400, "Folder is already in trash.");
-  }
-
-  const subtree = await getFolderSubtree(folderId, ownerId);
-  const folderIds = getFolderSubtreeIds(subtree);
-
-  const updatedFiles = await prisma.file.updateMany({
-    where: {
-      ownerId,
-      folderId: {
-        in: folderIds,
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${ownerId}::uuid FOR UPDATE`;
+    const folder = await tx.folder.findUnique({
+      where: {
+        id: folderId,
       },
-      isTrashed: false,
-    },
-    data: {
-      isTrashed: true,
-    },
-  });
+    });
 
-  await prisma.folder.updateMany({
-    where: {
-      ownerId,
-      id: {
-        in: folderIds,
+    if (!folder) {
+      throw new ApiError(404, "Folder not found.");
+    }
+
+    if (folder.ownerId !== ownerId) {
+      throw new ApiError(403, "You are not allowed to modify this folder.");
+    }
+
+    if (folder.isTrashed) {
+      throw new ApiError(400, "Folder is already in trash.");
+    }
+
+    const subtree = await getFolderSubtree(folderId, ownerId, tx);
+    const folderIds = getFolderSubtreeIds(subtree);
+
+    await tx.folder.updateMany({
+      where: {
+        ownerId,
+        id: {
+          in: folderIds,
+        },
+        isTrashed: false,
       },
-      isTrashed: false,
-    },
-    data: {
-      isTrashed: true,
-    },
-  });
-
-  const updatedFolder = await prisma.folder.findUnique({
-    where: {
-      id: folderId,
-    },
-  });
-
-  const affectedFiles = await prisma.file.findMany({
-    where: {
-      ownerId,
-      folderId: {
-        in: folderIds,
+      data: {
+        isTrashed: true,
+        trashBatchId: folderId,
       },
-    },
-    select: {
-      id: true,
-    },
-  });
+    });
 
-  return {
-    success: true,
-    message: "Folder moved to trash successfully.",
-    folder: updatedFolder,
-    folderIds,
-    fileIds: affectedFiles.map((file) => file.id),
-    affectedFileCount: updatedFiles.count,
-  };
+    const updatedFiles = await tx.file.updateMany({
+      where: {
+        ownerId,
+        folderId: {
+          in: folderIds,
+        },
+        isTrashed: false,
+      },
+      data: {
+        isTrashed: true,
+        trashBatchId: folderId,
+      },
+    });
+
+    const updatedFolder = await tx.folder.findUnique({
+      where: {
+        id: folderId,
+      },
+    });
+
+    const affectedFiles = await tx.file.findMany({
+      where: {
+        ownerId,
+        folderId: {
+          in: folderIds,
+        },
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    return {
+      success: true,
+      message: "Folder moved to trash successfully.",
+      folder: updatedFolder,
+      folderIds,
+      fileIds: affectedFiles.map((file) => file.id),
+      affectedFileCount: updatedFiles.count,
+    };
+  });
 };
 
 export const restoreFolderService = async (folderId, ownerId) => {
-  const folder = await prisma.folder.findUnique({
-    where: {
-      id: folderId,
-    },
-  });
-
-  if (!folder) {
-    throw new ApiError(404, "Folder not found.");
-  }
-
-  if (folder.ownerId !== ownerId) {
-    throw new ApiError(403, "You are not allowed to modify this folder.");
-  }
-
-  if (!folder.isTrashed) {
-    throw new ApiError(400, "Folder is not in trash.");
-  }
-
-  const subtree = await getFolderSubtree(folderId, ownerId);
-  const folderIds = getFolderSubtreeIds(subtree);
-
-  await prisma.folder.updateMany({
-    where: {
-      ownerId,
-      id: {
-        in: folderIds,
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${ownerId}::uuid FOR UPDATE`;
+    const folder = await tx.folder.findUnique({
+      where: {
+        id: folderId,
       },
-      isTrashed: true,
-    },
-    data: {
-      isTrashed: false,
-    },
-  });
+    });
 
-  await prisma.file.updateMany({
-    where: {
-      ownerId,
-      folderId: {
-        in: folderIds,
+    if (!folder) {
+      throw new ApiError(404, "Folder not found.");
+    }
+
+    if (folder.ownerId !== ownerId) {
+      throw new ApiError(403, "You are not allowed to modify this folder.");
+    }
+
+    if (!folder.isTrashed) {
+      throw new ApiError(400, "Folder is not in trash.");
+    }
+
+    if (folder.parentId && await tx.folder.findFirst({
+      where: { id: folder.parentId, isTrashed: true },
+      select: { id: true },
+    })) {
+      throw new ApiError(409, "Restore the parent folder first.");
+    }
+
+    const subtree = await getFolderSubtree(folderId, ownerId, tx);
+    const folderIds = getFolderSubtreeIds(subtree);
+
+    const restoredFolders = await tx.folder.updateManyAndReturn({
+      where: {
+        ownerId,
+        id: {
+          in: folderIds,
+        },
+        isTrashed: true,
+        trashBatchId: folder.trashBatchId,
       },
-      isTrashed: true,
-    },
-    data: {
-      isTrashed: false,
-    },
-  });
-
-  const restoredFolder = await prisma.folder.findUnique({
-    where: {
-      id: folderId,
-    },
-  });
-
-  const restoredFiles = await prisma.file.findMany({
-    where: {
-      ownerId,
-      folderId: {
-        in: folderIds,
+      data: {
+        isTrashed: false,
+        trashBatchId: null,
       },
-    },
-    select: {
-      id: true,
-    },
-  });
+      select: { id: true },
+    });
 
-  return {
-    success: true,
-    message: "Folder restored successfully.",
-    folder: restoredFolder,
-    folderIds,
-    fileIds: restoredFiles.map((file) => file.id),
-  };
+    const files = await tx.file.updateManyAndReturn({
+      where: {
+        ownerId,
+        folderId: {
+          in: folderIds,
+        },
+        isTrashed: true,
+        trashBatchId: folder.trashBatchId,
+      },
+      data: {
+        isTrashed: false,
+        trashBatchId: null,
+      },
+      select: { id: true },
+    });
+
+    const restoredFolder = await tx.folder.findUnique({
+      where: {
+        id: folderId,
+      },
+    });
+
+    return {
+      success: true,
+      message: "Folder restored successfully.",
+      folder: restoredFolder,
+      folderIds: restoredFolders.map((item) => item.id),
+      fileIds: files.map((file) => file.id),
+    };
+  });
 };
 
 export const permanentlyDeleteFolderService = async (folderId, ownerId) => {
@@ -391,25 +374,12 @@ export const permanentlyDeleteFolderService = async (folderId, ownerId) => {
   });
 
   for (const file of files) {
-    let resourceType = "raw";
-
-    if (file.mimeType?.startsWith("image/")) {
-      resourceType = "image";
-    } else if (file.mimeType?.startsWith("video/")) {
-      resourceType = "video";
-    }
-
     try {
-      await cloudinary.uploader.destroy(file.publicId, {
-        resource_type: resourceType,
-        type: "upload",
-        invalidate: true,
-      });
+      await removeStoredFile(file);
+      await prisma.file.deleteMany({ where: { id: file.id, ownerId } });
     } catch (error) {
-      console.error(
-        `Cloudinary deletion failed for ${file.publicId}:`,
-        error.message,
-      );
+      console.error("Folder file deletion failed:", error.message);
+      throw new ApiError(502, "Unable to delete a file from storage. Please try again.");
     }
   }
 
@@ -563,9 +533,6 @@ export const getFolderContentsService = async (folderId, userId) => {
       breadcrumb,
     },
     folders: children,
-    files: files.map((file) => ({
-      ...file,
-      size: Number(file.size),
-    })),
+    files: files.map(fileMetadata),
   };
 };

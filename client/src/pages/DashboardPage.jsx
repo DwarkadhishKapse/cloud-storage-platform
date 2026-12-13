@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
 import FolderCard from "../components/FolderCard";
@@ -23,7 +23,10 @@ import { downloadFile } from "../utils/downloadFile";
 
 const breadcrumbItems = ["Home"];
 
+import useAuthStore from "../store/useAuthStore";
+
 const DashboardPage = () => {
+  const userId = useAuthStore((state) => state.user?.id);
   const navigate = useNavigate();
 
   const { view } = useViewStore();
@@ -76,8 +79,8 @@ const DashboardPage = () => {
 
   const normalizedQuery = searchQuery.toLowerCase().trim();
 
-  const activeFolders = folders.filter((folder) => !folder.isTrashed);
-  const activeFiles = files.filter((file) => !file.isTrashed);
+  const activeFolders = folders.filter((folder) => folder.ownerId === userId && !folder.isTrashed);
+  const activeFiles = files.filter((file) => file.ownerId === userId && !file.isTrashed);
 
   const filteredFolders = activeFolders.filter((folder) =>
     folder.name.toLowerCase().includes(normalizedQuery),

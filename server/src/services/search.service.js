@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { fileMetadata } from "./file-delivery.service.js";
 
 const getFolderAncestors = (folderId, folderMap) => {
   const ancestors = [];
@@ -167,9 +168,6 @@ export const searchService = async (query, userId) => {
     success: true,
     query: normalizedQuery,
     folders: accessibleFolders,
-    files: accessibleFiles.map((file) => ({
-      ...file,
-      size: Number(file.size),
-    })),
+    files: accessibleFiles.map(fileMetadata),
   };
 };

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FiMoreVertical, FiEdit2, FiShare2, FiTrash2 } from "react-icons/fi";
 import { FaStar, FaRegStar, FaInfoCircle } from "react-icons/fa";
 

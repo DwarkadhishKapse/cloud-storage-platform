@@ -91,14 +91,17 @@ export const updateFolderGeneralAccess = async (folderId, linkAccess) => {
   return response.data;
 };
 
-export const getPublicFile = async (shareToken) => {
-  const response = await api.get(`/shares/public/files/${shareToken}`);
+export const getPublicFile = async (shareToken, signal) => {
+  const response = await api.get(`/shares/public/files/${shareToken}`, { signal });
 
   return response.data;
 };
 
-export const getPublicFolder = async (shareToken) => {
-  const response = await api.get(`/shares/public/folders/${shareToken}`);
+export const getPublicFolder = async (shareToken, folder, signal) => {
+  const response = await api.get(`/shares/public/folders/${shareToken}`, {
+    params: { folder },
+    signal,
+  });
 
   return response.data;
 };

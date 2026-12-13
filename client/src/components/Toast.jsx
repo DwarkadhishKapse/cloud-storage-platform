@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { FiCheckCircle, FiXCircle, FiX } from "react-icons/fi";
 
 const Toast = ({ message, type = "error", onClose }) => {

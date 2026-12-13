@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import prisma from "../lib/prisma.js";
 import ApiError from "../utils/ApiError.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import { userProfile } from "../services/auth.service.js";
 
 const protect = asyncHandler(async (req, res, next) => {
   const token = req.cookies.accessToken;
@@ -22,13 +23,17 @@ const protect = asyncHandler(async (req, res, next) => {
     where: {
       id: decoded.userId,
     },
+    select: { ...userProfile, passwordChangedAt: true },
   });
 
   if (!user) {
     throw new ApiError(401, "User not found.");
   }
 
-  const { password: _, ...safeUser } = user;
+  const { passwordChangedAt, ...safeUser } = user;
+  if ((decoded.passwordVersion ?? 0) !== (passwordChangedAt?.getTime() ?? 0)) {
+    throw new ApiError(401, "Your session has expired. Sign in again.");
+  }
 
   req.user = safeUser;
 

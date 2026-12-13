@@ -1,4 +1,3 @@
-import React from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import AuthLayout from "../layouts/AuthLayout";
@@ -14,6 +13,8 @@ import RecentPage from "../pages/RecentPage";
 import TrashPage from "../pages/TrashPage";
 import SharedWithMePage from "../pages/SharedWithMePage";
 import SearchPage from "../pages/SearchPage";
+import PublicSharePage from "../pages/PublicSharePage";
+import PasswordRecoveryPage from "../pages/PasswordRecoveryPage";
 
 import ProtectedRoute from "./ProtectedRoute";
 
@@ -23,8 +24,11 @@ const AppRoutes = () => {
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<PasswordRecoveryPage />} />
+        <Route path="/reset-password" element={<PasswordRecoveryPage reset />} />
       </Route>
 
+      <Route path="/share/:type/:token" element={<PublicSharePage />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<DashboardLayout />}>
           <Route path="/" element={<DashboardPage />} />

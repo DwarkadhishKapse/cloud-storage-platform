@@ -1,4 +1,3 @@
-import React from "react";
 
 const DeleteFolderModal = ({ folder, onClose, onConfirm }) => {
   if (!folder) return null;

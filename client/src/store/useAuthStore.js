@@ -10,10 +10,11 @@ const useAuthStore = create((set) => ({
   user: null,
   isAuthenticated: false,
   loading: true,
+  sessionError: "",
 
   register: async (userData) => {
     const response = await registerUser(userData);
-
+    set({ user: response.user, isAuthenticated: true, loading: false, sessionError: "" });
     return response;
   },
 
@@ -23,6 +24,8 @@ const useAuthStore = create((set) => ({
     set({
       user: response.user,
       isAuthenticated: true,
+      loading: false,
+      sessionError: "",
     });
 
     return response;
@@ -38,6 +41,7 @@ const useAuthStore = create((set) => ({
   },
 
   checkAuth: async () => {
+    set({ loading: true, sessionError: "" });
     try {
       const response = await getCurrentUser();
 
@@ -51,6 +55,7 @@ const useAuthStore = create((set) => ({
         user: null,
         isAuthenticated: false,
         loading: false,
+        sessionError: error.response?.status === 401 ? "" : "Could not connect to ClouD. Try again.",
       });
     }
   },

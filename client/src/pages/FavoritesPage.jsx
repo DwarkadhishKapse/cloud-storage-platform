@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import useFolderStore from "../store/useFolderStore";
 import useFileStore from "../store/useFileStore";
@@ -15,7 +15,10 @@ import { downloadFile } from "../utils/downloadFile";
 import { getFiles } from "../services/file.service";
 import { getFolders } from "../services/folder.service";
 
+import useAuthStore from "../store/useAuthStore";
+
 const FavoritesPage = () => {
+  const userId = useAuthStore((state) => state.user?.id);
   const navigate = useNavigate();
 
   const {
@@ -65,10 +68,10 @@ const FavoritesPage = () => {
     fetchFavoritesData();
   }, [setFiles, setFolders]);
 
-  const activeFolders = folders.filter((folder) => !folder.isTrashed);
+  const activeFolders = folders.filter((folder) => folder.ownerId === userId && !folder.isTrashed);
   const favoriteFolders = activeFolders.filter((folder) => folder.isFavorite);
 
-  const activeFiles = files.filter((file) => !file.isTrashed);
+  const activeFiles = files.filter((file) => file.ownerId === userId && !file.isTrashed);
   const favoriteFiles = activeFiles.filter((file) => file.isFavorite);
 
   const hasFavorites = favoriteFolders.length > 0 || favoriteFiles.length > 0;

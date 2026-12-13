@@ -1,4 +1,4 @@
-import React from "react";
+import { Fragment } from "react";
 import { useNavigate } from "react-router-dom";
 import { FiChevronRight } from "react-icons/fi";
 
@@ -13,7 +13,7 @@ const Breadcrumb = ({ items = [] }) => {
         const isClickable = Boolean(path);
 
         return (
-          <React.Fragment key={`${label}-${index}`}>
+          <Fragment key={`${label}-${index}`}>
             <span
               onClick={() => {
                 if (isClickable) {
@@ -32,7 +32,7 @@ const Breadcrumb = ({ items = [] }) => {
             {index < items.length - 1 && (
               <FiChevronRight className="text-slate-400" />
             )}
-          </React.Fragment>
+          </Fragment>
         );
       })}
     </div>

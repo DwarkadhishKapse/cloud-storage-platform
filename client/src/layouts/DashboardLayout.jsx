@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
 import { Outlet, useLocation } from "react-router-dom";
 
@@ -12,6 +12,7 @@ const DashboardLayout = () => {
   const [isCreateFolderOpen, setIsCreateFolderOpen] = useState(false);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [folderRefreshKey, setFolderRefreshKey] = useState(0);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const location = useLocation();
 
@@ -27,16 +28,22 @@ const DashboardLayout = () => {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-white">
+    <div className="flex h-dvh overflow-hidden bg-white">
+      {sidebarOpen && (
+        <button type="button" aria-label="Close navigation" onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-30 bg-black/40 md:hidden" />
+      )}
       <Sidebar
-        onNewFolder={() => setIsCreateFolderOpen(true)}
-        onUploadFile={() => setIsUploadModalOpen(true)}
+        open={sidebarOpen}
+        onNavigate={() => setSidebarOpen(false)}
+        onNewFolder={() => { setSidebarOpen(false); setIsCreateFolderOpen(true); }}
+        onUploadFile={() => { setSidebarOpen(false); setIsUploadModalOpen(true); }}
       />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <Navbar />
+        <Navbar onToggleMenu={() => setSidebarOpen((open) => !open)} menuOpen={sidebarOpen} />
 
-        <main className="min-h-0 flex-1 overflow-y-auto bg-white p-6">
+        <main className="min-h-0 flex-1 overflow-y-auto bg-white p-4 md:p-6">
           <Outlet
             context={{
               folderRefreshKey,
@@ -45,12 +52,13 @@ const DashboardLayout = () => {
         </main>
       </div>
 
-      <CreateFolderModal
-        isOpen={isCreateFolderOpen}
-        onClose={() => setIsCreateFolderOpen(false)}
-        parentId={currentFolderId}
-        onFolderCreated={handleFolderCreated}
-      />
+      {isCreateFolderOpen && (
+        <CreateFolderModal
+          onClose={() => setIsCreateFolderOpen(false)}
+          parentId={currentFolderId}
+          onFolderCreated={handleFolderCreated}
+        />
+      )}
 
       <UploadFileModal
         isOpen={isUploadModalOpen}

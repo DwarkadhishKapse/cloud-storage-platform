@@ -12,6 +12,7 @@ import {
   permanentlyDeleteFile,
   toggleFileFavorite,
   downloadFile,
+  previewFile,
 } from "../controllers/file.controller.js";
 
 const router = Router();
@@ -20,6 +21,7 @@ router.post("/upload", protect, upload.single("file"), uploadFile);
 router.get("/", protect, getFiles);
 router.get("/trash", protect, getTrashedFiles);
 router.get("/:id/download", protect, downloadFile);
+router.get("/:id/preview", protect, previewFile);
 router.patch("/:id/favorite", protect, toggleFileFavorite);
 router.patch("/:id/trash", protect, moveFileToTrash);
 router.patch("/:id/restore", protect, restoreFile);

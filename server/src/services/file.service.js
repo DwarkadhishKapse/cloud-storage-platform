@@ -1,4 +1,5 @@
 import prisma from "../lib/prisma.js";
+import { fileMetadata, removeStoredFile } from "./file-delivery.service.js";
 import ApiError from "../utils/ApiError.js";
 import cloudinary from "../config/cloudinary.js";
 import { getFileAccessService } from "./access.service.js";
@@ -11,7 +12,11 @@ export const uploadFileService = async (file, body, ownerId) => {
 
   await checkStorageAvailable(ownerId, file.size);
 
-  const folderId = body.folderId || null;
+  const folderId = body?.folderId || null;
+  const name = typeof body?.fileName === "string" ? body.fileName : file.originalname;
+  if (!name || /[\u0000-\u001f\u007f]/.test(name) || Array.from(name).length > 255) {
+    throw new ApiError(400, "File names must be 255 characters or fewer.");
+  }
 
   if (folderId) {
     const folder = await prisma.folder.findUnique({
@@ -20,7 +25,7 @@ export const uploadFileService = async (file, body, ownerId) => {
       },
     });
 
-    if (!folder) {
+    if (!folder || folder.isTrashed) {
       throw new ApiError(404, "The specified folder does not exist");
     }
 
@@ -40,7 +45,8 @@ export const uploadFileService = async (file, body, ownerId) => {
         {
           folder: "cloud-storage-platform",
           resource_type: "auto",
-          filename_override: file.originalname,
+          type: "authenticated",
+          filename_override: name,
         },
         (error, result) => {
           if (error) {
@@ -55,8 +61,8 @@ export const uploadFileService = async (file, body, ownerId) => {
     });
   } catch (error) {
     throw new ApiError(
-      error.http_code || 500,
-      error.message || "Unable to upload the file",
+      502,
+      "Unable to upload the file to storage. Please try again.",
     );
   }
 
@@ -64,25 +70,42 @@ export const uploadFileService = async (file, body, ownerId) => {
     throw new ApiError(500, "File upload failed");
   }
 
-  const uploadedFile = await prisma.file.create({
-    data: {
-      name: file.originalname,
-      publicId: uploadResult.public_id,
-      url: uploadResult.secure_url,
-      mimeType: file.mimetype,
-      size: BigInt(file.size),
-      ownerId,
-      folderId,
-    },
-  });
+  let uploadedFile;
+  try {
+    uploadedFile = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${ownerId}::uuid FOR UPDATE`;
+      await checkStorageAvailable(ownerId, file.size, tx);
+      if (folderId) {
+        const folders = await tx.$queryRaw`SELECT "id" FROM "Folder"
+          WHERE "id" = ${folderId}::uuid AND "ownerId" = ${ownerId}::uuid AND NOT "isTrashed"
+          FOR UPDATE`;
+        if (!folders.length) throw new ApiError(404, "The specified folder does not exist");
+      }
+      return tx.file.create({
+        data: {
+          name,
+          publicId: uploadResult.public_id,
+          url: uploadResult.secure_url,
+          mimeType: file.mimetype,
+          size: BigInt(file.size),
+          ownerId,
+          folderId,
+        },
+      });
+    });
+  } catch (error) {
+    try {
+      await removeStoredFile({ publicId: uploadResult.public_id, url: uploadResult.secure_url });
+    } catch (cleanupError) {
+      console.error("Upload cleanup failed:", cleanupError.message);
+    }
+    throw error;
+  }
 
   return {
     success: true,
     message: "File uploaded successfully",
-    file: {
-      ...uploadedFile,
-      size: Number(uploadedFile.size),
-    },
+    file: fileMetadata(uploadedFile),
   };
 };
 
@@ -90,6 +113,7 @@ export const getFilesService = async (userId) => {
   const files = await prisma.file.findMany({
     where: {
       isTrashed: false,
+      OR: [{ ownerId: userId }, { shares: { some: { userId } } }],
     },
     include: {
       owner: {
@@ -115,49 +139,44 @@ export const getFilesService = async (userId) => {
     },
   });
 
-  const accessibleFiles = files.filter((file) => {
-    if (file.ownerId === userId) return true;
-    if (file.shares.length > 0) return true;
-    return false;
-  });
-
   return {
     success: true,
-    files: accessibleFiles.map((file) => ({
-      ...file,
-      size: Number(file.size),
-    })),
+    files: files.map(fileMetadata),
   };
 };
 
 export const moveFileToTrashService = async (fileId, ownerId) => {
-  const file = await prisma.file.findUnique({
-    where: {
-      id: fileId,
-    },
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${ownerId}::uuid FOR UPDATE`;
+    const file = await tx.file.findUnique({
+      where: {
+        id: fileId,
+      },
+    });
+
+    if (!file) {
+      throw new ApiError(404, "File not found");
+    }
+
+    if (file.ownerId !== ownerId) {
+      throw new ApiError(403, "You do not have permission to modify this file");
+    }
+
+    if (!file.isTrashed) await tx.file.update({
+      where: {
+        id: fileId,
+      },
+      data: {
+        isTrashed: true,
+        trashBatchId: fileId,
+      },
+    });
+
+    return {
+      success: true,
+      message: "File moved to trash successfully",
+    };
   });
-
-  if (!file) {
-    throw new ApiError(404, "File not found");
-  }
-
-  if (file.ownerId !== ownerId) {
-    throw new ApiError(403, "You do not have permission to modify this file");
-  }
-
-  await prisma.file.update({
-    where: {
-      id: fileId,
-    },
-    data: {
-      isTrashed: true,
-    },
-  });
-
-  return {
-    success: true,
-    message: "File moved to trash successfully",
-  };
 };
 
 export const toggleFileFavoriteService = async (fileId, ownerId) => {
@@ -189,14 +208,11 @@ export const toggleFileFavoriteService = async (fileId, ownerId) => {
     message: updatedFile.isFavorite
       ? "File added to favorites"
       : "File removed from favorites",
-    file: {
-      ...updatedFile,
-      size: Number(updatedFile.size),
-    },
+    file: fileMetadata(updatedFile),
   };
 };
 
-export const getFileForDownloadService = async (fileId, userId) => {
+export const getFileForDownloadService = async (fileId, userId, allowTrashedPreview = false) => {
   const file = await prisma.file.findUnique({
     where: {
       id: fileId,
@@ -215,7 +231,8 @@ export const getFileForDownloadService = async (fileId, userId) => {
   }
 
   if (file.isTrashed) {
-    throw new ApiError(400, "This file is in trash");
+    if (allowTrashedPreview && file.ownerId === userId) return file;
+    throw new ApiError(404, "File not found");
   }
 
   await getFileAccessService(fileId, userId);
@@ -236,49 +253,54 @@ export const getTrashedFilesService = async (ownerId) => {
 
   return {
     success: true,
-    files: files.map((file) => ({
-      ...file,
-      size: Number(file.size),
-    })),
+    files: files.map(fileMetadata),
   };
 };
 
 export const restoreFileService = async (fileId, ownerId) => {
-  const file = await prisma.file.findUnique({
-    where: {
-      id: fileId,
-    },
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${ownerId}::uuid FOR UPDATE`;
+    const file = await tx.file.findUnique({
+      where: {
+        id: fileId,
+      },
+    });
+
+    if (!file) {
+      throw new ApiError(404, "File not found");
+    }
+
+    if (file.ownerId !== ownerId) {
+      throw new ApiError(403, "You do not have permission to restore this file");
+    }
+
+    if (!file.isTrashed) {
+      throw new ApiError(400, "File is not in trash");
+    }
+
+    if (file.folderId && await tx.folder.findFirst({
+      where: { id: file.folderId, isTrashed: true },
+      select: { id: true },
+    })) {
+      throw new ApiError(409, "Restore the containing folder first.");
+    }
+
+    const restoredFile = await tx.file.update({
+      where: {
+        id: fileId,
+      },
+      data: {
+        isTrashed: false,
+        trashBatchId: null,
+      },
+    });
+
+    return {
+      success: true,
+      message: "File restored successfully",
+      file: fileMetadata(restoredFile),
+    };
   });
-
-  if (!file) {
-    throw new ApiError(404, "File not found");
-  }
-
-  if (file.ownerId !== ownerId) {
-    throw new ApiError(403, "You do not have permission to restore this file");
-  }
-
-  if (!file.isTrashed) {
-    throw new ApiError(400, "File is not in trash");
-  }
-
-  const restoredFile = await prisma.file.update({
-    where: {
-      id: fileId,
-    },
-    data: {
-      isTrashed: false,
-    },
-  });
-
-  return {
-    success: true,
-    message: "File restored successfully",
-    file: {
-      ...restoredFile,
-      size: Number(restoredFile.size),
-    },
-  };
 };
 
 export const permanentlyDeleteFileService = async (fileId, ownerId) => {
@@ -300,25 +322,11 @@ export const permanentlyDeleteFileService = async (fileId, ownerId) => {
     throw new ApiError(400, "File is not in trash");
   }
 
-  let resourceType = "raw";
-
-  if (file.mimeType?.startsWith("image/")) {
-    resourceType = "image";
-  } else if (file.mimeType?.startsWith("video/")) {
-    resourceType = "video";
-  }
-
   try {
-    await cloudinary.uploader.destroy(file.publicId, {
-      resource_type: resourceType,
-    });
+    await removeStoredFile(file);
   } catch (error) {
-    console.error("Cloudinary deletion failed:", error.message);
-
-    throw new ApiError(
-      502,
-      "Unable to delete the file from storage. Please try again.",
-    );
+    console.error("Storage deletion failed:", error.message);
+    throw new ApiError(502, "Unable to delete the file from storage. Please try again.");
   }
 
   await prisma.file.delete({

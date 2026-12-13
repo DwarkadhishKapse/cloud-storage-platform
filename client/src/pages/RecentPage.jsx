@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import FileCard from "../components/FileCard";
 import PreviewFileModal from "../components/PreviewFileModal";
@@ -16,7 +16,10 @@ import {
   moveFileToTrash as moveFileToTrashApi,
 } from "../services/file.service";
 
+import useAuthStore from "../store/useAuthStore";
+
 const RecentPage = () => {
+  const userId = useAuthStore((state) => state.user?.id);
   const {
     files,
     setFiles,
@@ -53,7 +56,7 @@ const RecentPage = () => {
   }, [setFiles]);
 
   const recentFiles = [...files]
-    .filter((file) => !file.isTrashed)
+    .filter((file) => file.ownerId === userId && !file.isTrashed)
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
   const handleMoveFileToTrash = async () => {

@@ -30,8 +30,8 @@ export const getStorageService = async (userId) => {
   };
 };
 
-export const checkStorageAvailable = async (userId, fileSize) => {
-  const result = await prisma.file.aggregate({
+export const checkStorageAvailable = async (userId, fileSize, database = prisma) => {
+  const result = await database.file.aggregate({
     where: {
       ownerId: userId,
     },
@@ -43,7 +43,7 @@ export const checkStorageAvailable = async (userId, fileSize) => {
   const used = result._sum.size || 0n;
   const incomingFileSize = BigInt(fileSize);
 
-  const available = STORAGE_LIMIT - used;
+  const available = used < STORAGE_LIMIT ? STORAGE_LIMIT - used : 0n;
 
   if (incomingFileSize > available) {
     const availableMB = Number(available) / (1024 * 1024);

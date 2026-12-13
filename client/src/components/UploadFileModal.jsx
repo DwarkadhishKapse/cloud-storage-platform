@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import useFileStore from "../store/useFileStore";
 import useStorageStore from "../store/useStorageStore";
@@ -8,6 +8,8 @@ import { uploadFile } from "../services/file.service";
 const UploadFileModal = ({ isOpen, onClose, parentId, onUploadSuccess }) => {
   const [selectedFile, setSelectedFile] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [progress, setProgress] = useState(null);
 
   const fileInputRef = useRef(null);
 
@@ -17,6 +19,7 @@ const UploadFileModal = ({ isOpen, onClose, parentId, onUploadSuccess }) => {
   if (!isOpen) return null;
 
   const handleFileChange = (e) => {
+    setErrorMessage("");
     const file = e.target.files[0];
 
     if (file) {
@@ -26,22 +29,31 @@ const UploadFileModal = ({ isOpen, onClose, parentId, onUploadSuccess }) => {
 
   const handleUpload = async () => {
     if (!selectedFile) {
-      alert("Please select a file");
+      setErrorMessage("Select a file to upload.");
       return;
     }
 
+    if (selectedFile.size > 25 * 1024 * 1024) {
+      setErrorMessage("Files must be 25 MB or smaller.");
+      return;
+    }
     try {
+      setErrorMessage("");
+      setProgress(0);
       setLoading(true);
 
       const formData = new FormData();
 
       formData.append("file", selectedFile);
+      formData.append("fileName", selectedFile.name);
 
       if (parentId) {
         formData.append("folderId", parentId);
       }
 
-      const response = await uploadFile(formData);
+      const response = await uploadFile(formData, (event) => {
+        if (event.total) setProgress(Math.round(event.loaded * 100 / event.total));
+      });
 
       if (!parentId) {
         addFile(response.file);
@@ -61,7 +73,7 @@ const UploadFileModal = ({ isOpen, onClose, parentId, onUploadSuccess }) => {
 
       onClose();
     } catch (error) {
-      console.error("Failed to upload file:", error);
+      setErrorMessage(error.response?.data?.message || "Could not upload the file. Try again.");
     } finally {
       setLoading(false);
     }
@@ -69,6 +81,7 @@ const UploadFileModal = ({ isOpen, onClose, parentId, onUploadSuccess }) => {
 
   const handleCancel = () => {
     setSelectedFile(null);
+    setErrorMessage("");
 
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -112,6 +125,13 @@ const UploadFileModal = ({ isOpen, onClose, parentId, onUploadSuccess }) => {
           </div>
         )}
 
+        {loading && progress !== null && (
+          <div className="mb-4">
+            <progress aria-label="Upload progress" value={progress} max={100} className="w-full accent-emerald-600" />
+            <p className="text-sm text-slate-600" role="status">{progress === 100 ? "Saving file…" : "Uploading " + progress + "%"}</p>
+          </div>
+        )}
+        {errorMessage && <p className="mb-4 text-sm text-red-700" role="alert">{errorMessage}</p>}
         <div className="flex justify-end gap-3">
           <button
             onClick={handleCancel}

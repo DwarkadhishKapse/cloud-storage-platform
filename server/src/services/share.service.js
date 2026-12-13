@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import prisma from "../lib/prisma.js";
+import { fileMetadata } from "./file-delivery.service.js";
 import ApiError from "../utils/ApiError.js";
 
 const generateShareToken = () => {
@@ -7,15 +8,15 @@ const generateShareToken = () => {
 };
 
 const getUserForSharing = async (email) => {
-  const normalizedEmail = email?.trim().toLowerCase();
+  const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
 
   if (!normalizedEmail) {
     throw new ApiError(400, "Email address is required");
   }
 
-  const user = await prisma.user.findUnique({
+  const matches = await prisma.user.findMany({
     where: {
-      email: normalizedEmail,
+      email: { equals: normalizedEmail, mode: "insensitive" },
     },
     select: {
       id: true,
@@ -24,7 +25,10 @@ const getUserForSharing = async (email) => {
       firstName: true,
       lastName: true,
     },
+    take: 2,
   });
+  const user = matches.find((match) => match.email === normalizedEmail)
+    || (matches.length === 1 ? matches[0] : null);
 
   if (!user) {
     throw new ApiError(404, "No ClouD user was found with this email address");
@@ -769,8 +773,7 @@ export const getSharedFilesWithMeService = async (userId) => {
   return sharedFiles
     .filter((share) => !share.file.isTrashed)
     .map((share) => ({
-      ...share.file,
-      size: Number(share.file.size),
+      ...fileMetadata(share.file),
       sharedByUser: share.file.owner,
       shareRole: share.role,
       sharedAt: share.createdAt,

@@ -169,11 +169,7 @@ cd client
 npm install
 ```
 
-Create a `.env` file inside the `client` directory:
-
-```env
-VITE_API_URL=http://localhost:5000/api
-```
+Vite proxies `/api` to the local Node server on port 5000. Set `VITE_API_URL` in `client/.env` only if development needs a different API URL.
 
 Start the frontend:
 
@@ -202,7 +198,13 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
 - **Database:** Render PostgreSQL
 - **File Storage:** Cloudinary
 
-Production deployments require the appropriate environment variables, database migrations, CORS configuration, and secure cookie settings. Cross-site authentication also depends on browser cookie policies.
+Set the Vercel project root to `client` and the framework to Vite. The checked-in `client/vercel.json` forwards `/api` to Render and serves the React app for direct links. The production client uses this same-origin API path for session cookies.
+
+Set the Render service root to `server`, build command to `npm ci --include=dev && npm run migrate:deploy`, start command to `npm start`, and health check path to `/api/health`. The build applies database migrations and the health endpoint checks PostgreSQL connectivity. Set `NODE_ENV=production` and configure the database, JWT, and Cloudinary variables from the backend setup. Use `FRONTEND_URL` for additional approved frontend origins, separated by commas.
+
+Password recovery uses Resend when `RESEND_API_KEY`, `PASSWORD_RESET_FROM` (a verified sender), and `PASSWORD_RESET_URL` (the public frontend origin) are configured on Render.
+
+New uploads use Cloudinary authenticated delivery. Files uploaded before this change have legacy Cloudinary delivery URLs. For those files, existing direct Cloudinary URLs stay accessible until the assets are migrated to authenticated delivery and their stored URLs are updated.
 
 Never commit `.env` files or sensitive credentials to the repository.
 

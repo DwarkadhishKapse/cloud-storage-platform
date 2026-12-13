@@ -1,5 +1,5 @@
 import asyncHandler from "../utils/asyncHandler.js";
-import ApiError from "../utils/ApiError.js";
+import { deliverFile } from "../services/file-delivery.service.js";
 
 import {
   uploadFileService,
@@ -57,29 +57,10 @@ export const toggleFileFavorite = asyncHandler(async (req, res) => {
 export const downloadFile = asyncHandler(async (req, res) => {
   const file = await getFileForDownloadService(req.params.id, req.user.id);
 
-  const response = await fetch(file.url);
+  await deliverFile(req, res, file);
+});
 
-  if (!response.ok) {
-    throw new ApiError(502, "Unable to download file from storage");
-  }
-
-  const contentType =
-    response.headers.get("content-type") ||
-    file.mimeType ||
-    "application/octet-stream";
-
-  const buffer = Buffer.from(await response.arrayBuffer());
-
-  const safeFileName = file.name.replace(/"/g, '\\"');
-
-  res.setHeader("Content-Type", contentType);
-
-  res.setHeader(
-    "Content-Disposition",
-    `attachment; filename="${safeFileName}"`,
-  );
-
-  res.setHeader("Content-Length", buffer.length);
-
-  res.send(buffer);
+export const previewFile = asyncHandler(async (req, res) => {
+  const file = await getFileForDownloadService(req.params.id, req.user.id, true);
+  await deliverFile(req, res, file, true);
 });

@@ -1,5 +1,6 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { FiX, FiFileText } from "react-icons/fi";
+import { apiUrl } from "../services/api";
 
 const PreviewFileModal = ({ file, onClose }) => {
   useEffect(() => {
@@ -20,8 +21,9 @@ const PreviewFileModal = ({ file, onClose }) => {
 
   if (!file) return null;
 
-  const isImage = file.mimeType?.startsWith("image/");
+  const isImage = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/bmp"].includes(file.mimeType);
   const isPdf = file.mimeType === "application/pdf";
+  const previewUrl = apiUrl(`/files/${file.id}/preview`);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6">
@@ -42,7 +44,7 @@ const PreviewFileModal = ({ file, onClose }) => {
         <div className="flex flex-1 items-center justify-center overflow-auto bg-slate-50 p-6">
           {isImage && (
             <img
-              src={file.url}
+              src={previewUrl}
               alt={file.name}
               className="max-h-full max-w-full rounded-2xl object-contain shadow-lg"
             />
@@ -50,7 +52,7 @@ const PreviewFileModal = ({ file, onClose }) => {
 
           {isPdf && (
             <iframe
-              src={file.url}
+              src={previewUrl}
               title={file.name}
               className="h-full w-full rounded-2xl border"
             />

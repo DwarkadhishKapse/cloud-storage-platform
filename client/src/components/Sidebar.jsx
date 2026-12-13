@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { FiFolder, FiClock, FiStar, FiTrash2, FiShare2 } from "react-icons/fi";
 import { NavLink } from "react-router-dom";
 
@@ -52,7 +52,7 @@ const formatStorageSize = (bytes) => {
   return `${(bytes / GB).toFixed(2)} GB`;
 };
 
-const Sidebar = ({ onNewFolder, onUploadFile }) => {
+const Sidebar = ({ onNewFolder, onUploadFile, open, onNavigate }) => {
   const [showNewMenu, setShowNewMenu] = useState(false);
 
   const {
@@ -73,9 +73,10 @@ const Sidebar = ({ onNewFolder, onUploadFile }) => {
   const isFull = storagePercentage >= 95;
 
   return (
-    <aside className="flex h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white px-6 py-6">
+    <aside id="dashboard-navigation"
+      className={(open ? "flex" : "hidden") + " fixed inset-y-0 left-0 z-40 w-64 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-white p-6 md:static md:flex"}>
       <div>
-        <h1 className="mb-8 text-4xl font-bold text-emerald-600">ClouD</h1>
+        <NavLink to="/" onClick={onNavigate} className="mb-8 block text-4xl font-bold text-emerald-600">ClouD</NavLink>
 
         <div className="relative mb-8">
           <button
@@ -118,6 +119,7 @@ const Sidebar = ({ onNewFolder, onUploadFile }) => {
               <NavLink
                 key={item.path}
                 to={item.path}
+                onClick={onNavigate}
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-xl px-4 py-3 transition ${
                     isActive

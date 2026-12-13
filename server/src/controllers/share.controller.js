@@ -1,3 +1,4 @@
+import { deliverFile } from "../services/file-delivery.service.js";
 import asyncHandler from "../utils/asyncHandler.js";
 
 import {
@@ -19,7 +20,8 @@ import {
   getFileAccessService,
   getFolderAccessService,
   getPublicFileAccessService,
-  getPublicFolderAccessService,
+  getPublicFolderContents,
+  getPublicFolderFile,
 } from "../services/access.service.js";
 
 export const getFileSharing = asyncHandler(async (req, res) => {
@@ -166,20 +168,28 @@ export const getFolderAccess = asyncHandler(async (req, res) => {
   });
 });
 
-export const getPublicFileAccess = asyncHandler(async (req, res) => {
-  const result = await getPublicFileAccessService(req.params.shareToken);
+const sharedFileMetadata = ({ id, name, mimeType, size }) => ({
+  id, name, mimeType, size: Number(size),
+});
 
-  return res.status(200).json({
-    success: true,
-    file: result.file,
-  });
+export const getPublicFileAccess = asyncHandler(async (req, res) => {
+  const { file } = await getPublicFileAccessService(req.params.shareToken);
+  return res.json({ success: true, file: sharedFileMetadata(file) });
 });
 
 export const getPublicFolderAccess = asyncHandler(async (req, res) => {
-  const result = await getPublicFolderAccessService(req.params.shareToken);
+  const { folder, folders, files, breadcrumb } = await getPublicFolderContents(
+    req.params.shareToken, req.query.folder,
+  );
+  return res.json({ success: true, folder, folders, files: files.map(sharedFileMetadata), breadcrumb });
+});
 
-  return res.status(200).json({
-    success: true,
-    folder: result.folder,
-  });
+export const downloadPublicFile = asyncHandler(async (req, res) => {
+  const { file } = await getPublicFileAccessService(req.params.shareToken);
+  await deliverFile(req, res, file);
+});
+
+export const downloadPublicFolderFile = asyncHandler(async (req, res) => {
+  const file = await getPublicFolderFile(req.params.shareToken, req.params.folderId, req.params.fileId);
+  await deliverFile(req, res, file);
 });
