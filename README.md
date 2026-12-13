@@ -9,9 +9,21 @@ The application is built using React, Node.js, Express.js, PostgreSQL, Prisma OR
 - **Application:** [ClouD](https://cloud-storage-platform-rose.vercel.app)
 - **Backend:** [API Health Check](https://cloud-storage-platform-1.onrender.com/api/health)
 
-## Screenshot
+## Screenshots
 
-![ClouD sign-in page](docs/screenshots/sign-in.jpg)
+The signed-in views below use sample files and a demo profile.
+
+### Dashboard
+
+![ClouD dashboard showing folders, files, and storage usage](docs/screenshots/dashboard.jpg)
+
+| Favorites | Shared with me |
+| --- | --- |
+| ![Starred folders and files in ClouD](docs/screenshots/favorites.jpg) | ![Folders and files shared with a ClouD user](docs/screenshots/shared-with-me.jpg) |
+
+| Sign in | Profile |
+| --- | --- |
+| ![ClouD sign-in page](docs/screenshots/sign-in.jpg) | ![ClouD profile page showing editable account details](docs/screenshots/profile.jpg) |
 
 ## Features
 
