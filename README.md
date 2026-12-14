@@ -37,7 +37,7 @@ The signed-in views below use sample files and a demo profile.
 
 ### File Management
 
-- Upload and manage files using Cloudinary
+- Upload and manage files using Cloudinary. ClouD checks each upload against a 25 MB file size limit.
 - Preview files and view file details
 - Explain PDFs in 12 languages with key points, detailed sections, and page references
 - Mark files as favorites
@@ -224,7 +224,7 @@ Password recovery uses Resend when `RESEND_API_KEY`, `PASSWORD_RESET_FROM` (a ve
 
 ### PDF analyzer
 
-Set `GEMINI_API_KEY` on the backend to enable analysis. The default model is `gemini-3.1-flash-lite`. Use `GEMINI_PDF_MODEL` to select another Gemini model that supports PDF inputs and structured outputs. The analyzer accepts PDFs up to 15 MB.
+Set `GEMINI_API_KEY` on the backend to enable analysis. The default model is `gemini-3.1-flash-lite`. Use `GEMINI_PDF_MODEL` to select another Gemini model that supports PDF inputs and structured outputs. PDF analysis has a 15 MB limit, so a PDF can upload successfully and still be too large to analyze.
 
 Open a PDF you own, choose **PDF analyzer**, select a language, and select **Analyze PDF**. The app sends the PDF to Google Gemini when you start analysis. ClouD displays the explanation in the preview and does not save it to the database. [Gemini document processing](https://ai.google.dev/gemini-api/docs/document-processing)
 
